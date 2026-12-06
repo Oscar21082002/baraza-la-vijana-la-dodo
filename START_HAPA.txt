@@ -1,0 +1,16 @@
+BVD DODO V2 - Pamoja kwa Maendeleo
+Extract into a NEW folder. Do not overwrite YCM or previous BVD.
+Open the folder containing app.py in VS Code. PowerShell:
+python -m venv .venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+$env:BVD_LOCAL = "1"
+$env:ADMIN_PHONE = "+255634450593"
+$env:ADMIN_PASSWORD = Read-Host "Admin test password"
+python -m flask --app app run --port 5001
+Open http://127.0.0.1:5001
+Local database: instance/bvd_local.sqlite3. Do not upload it.
+For Railway use a separate Supabase database, DATABASE_URL, SECRET_KEY,
+ADMIN_PHONE, ADMIN_PASSWORD; do not set BVD_LOCAL. Use a new strong password.
+Local data does not migrate automatically. Test all functions before launch.
