@@ -292,16 +292,24 @@ def pdf():
 def members_summary():
     from xml.sax.saxutils import escape
     with db() as c:
-        members=c.execute("SELECT name,dob,study_course,occupation,skills FROM members WHERE number IS NOT NULL ORDER BY name,id").fetchall()
+        members=c.execute("SELECT name,dob,education,study_course,occupation,phone FROM members WHERE number IS NOT NULL ORDER BY name,id").fetchall()
     buf=io.BytesIO();styles=getSampleStyleSheet();doc=SimpleDocTemplate(buf,pagesize=landscape(A4),leftMargin=36,rightMargin=36,topMargin=36,bottomMargin=36)
     def cell(v,style='BodyText'):
         return Paragraph(escape(str(v if v is not None and v!='' else '-')),styles[style])
-    data=[[cell(x) for x in ('Na.','Jina kamili','Umri','Kozi aliyosomea','Kazi','Ujuzi kwa ufupi')]]
+    data=[[cell(x) for x in ('Na.','Jina kamili','Umri','Elimu','Kozi','Kazi','Namba ya simu')]]
     for i,u in enumerate(members,1):
-        data.append([cell(v) for v in (i,u['name'],age(u['dob']),u['study_course'],u['occupation'],u['skills'])])
-    table=LongTable(data,colWidths=[35,180,45,165,145,185],repeatRows=1,splitInRow=1)
+        data.append([cell(v) for v in (i,u['name'],age(u['dob']),u['education'],u['study_course'],u['occupation'],u['phone'])])
+    table=LongTable(data,colWidths=[30,165,42,110,145,130,130],repeatRows=1,splitInRow=1)
     table.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#d5e8d8')),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#f0f5f1')]),('VALIGN',(0,0),(-1,-1),'TOP'),('BOTTOMPADDING',(0,0),(-1,-1),8),('TOPPADDING',(0,0),(-1,-1),8)]))
-    doc.build([Paragraph('BVD | Shehia ya Dodo - Muhtasari wa wanachama',styles['Title']),Paragraph(f'Tarehe: {local_date()} | Jumla: {len(members)}',styles['Normal']),Spacer(1,12),table]);buf.seek(0)
+    from reportlab.platypus import Image
+    logo=os.path.join(app.root_path,'static','dodo-logo.jpg')
+    story=[]
+    if os.path.isfile(logo):
+        img=Image(logo,width=54,height=54,kind='proportional');story.append(img)
+    story.extend([Paragraph('BVD | Shehia ya Dodo - Muhtasari wa wanachama',styles['Title']),Paragraph(f'Tarehe: {local_date()} | Jumla: {len(members)}',styles['Normal']),Spacer(1,12),table])
+    def footer(canvas,doc):
+        canvas.setFont('Helvetica',9);canvas.drawRightString(landscape(A4)[0]-36,20,f'Ukurasa {doc.page}')
+    doc.build(story,onFirstPage=footer,onLaterPages=footer);buf.seek(0)
     response=send_file(buf,download_name='BVD-members-summary.pdf',as_attachment=True,mimetype='application/pdf');response.headers['Cache-Control']='no-store';return response
 @app.route('/admin/meetings',methods=['GET','POST'])
 @auth(True)
