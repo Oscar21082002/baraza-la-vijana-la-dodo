@@ -313,7 +313,7 @@ def meetings():
             except ValueError:abort(400)
             if not title or len(title)>150:abort(400)
             mid=c.execute('INSERT INTO meetings(title,meeting_date) VALUES(%s,%s) RETURNING id',(title,d)).fetchone()['id']
-            c.execute("INSERT INTO meeting_attendance(meeting,member,status) SELECT %s,id,'unmarked' FROM members WHERE active=1 AND approval='approved'",(mid,))
+            c.execute("INSERT INTO meeting_attendance(meeting,member,status) SELECT %s,id,'unmarked' FROM members WHERE active=1 AND approval='approved' AND (role<>'admin' OR phone<>%s)",(mid,os.environ.get('ADMIN_PHONE') or ''))
             return redirect(url_for('meeting_roll',mid=mid))
         rows=c.execute('SELECT * FROM meetings ORDER BY meeting_date DESC,id DESC').fetchall()
     return render_template('meetings.html',rows=rows)
@@ -323,7 +323,7 @@ def meeting_roll(mid):
     with db() as c:
         meeting=c.execute('SELECT * FROM meetings WHERE id=%s',(mid,)).fetchone()
         if not meeting:abort(404)
-        rows=c.execute('SELECT meeting_attendance.*,members.name,members.number,members.role FROM meeting_attendance JOIN members ON members.id=meeting_attendance.member WHERE meeting=%s ORDER BY members.name',(mid,)).fetchall()
+        rows=c.execute('SELECT meeting_attendance.*,members.name,members.number,members.role FROM meeting_attendance JOIN members ON members.id=meeting_attendance.member WHERE meeting=%s AND (members.role<>%s OR members.phone<>%s) ORDER BY members.name',(mid,'admin',os.environ.get('ADMIN_PHONE') or '')).fetchall()
         if request.method=='POST':
             for row in rows:
                 status=request.form.get('status_'+str(row['member']))
