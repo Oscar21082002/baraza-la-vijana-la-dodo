@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block body %}<h2>Mahudhurio yangu</h2><a href="/portal">Rudi kwenye akaunti</a>{% for r in rows %}<article>{{r.meeting_date}} · {{r.title}} · {{ {'present':'Amehudhuria','absent':'Hajafika','excused':'Udhuru','unmarked':'Bado'}[r.status] }}</article>{% else %}<p>Hakuna kumbukumbu za vikao.</p>{% endfor %}{% endblock %}
