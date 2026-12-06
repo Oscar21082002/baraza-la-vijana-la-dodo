@@ -287,6 +287,22 @@ def pdf():
         table=LongTable(data,colWidths=[155,285]);table.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),('ROWBACKGROUNDS',(0,0),(-1,-1),[colors.white,colors.HexColor('#edf2f7')])]))
         story.append(table)
     doc.build(story);buf.seek(0);response=send_file(buf,download_name='BVD-members.pdf',as_attachment=True,mimetype='application/pdf');response.headers['Cache-Control']='no-store';return response
+@app.route('/admin/members-summary.pdf')
+@auth(True)
+def members_summary():
+    from xml.sax.saxutils import escape
+    with db() as c:
+        members=c.execute("SELECT name,dob,study_course,occupation,skills FROM members WHERE number IS NOT NULL ORDER BY name,id").fetchall()
+    buf=io.BytesIO();styles=getSampleStyleSheet();doc=SimpleDocTemplate(buf,pagesize=landscape(A4),leftMargin=36,rightMargin=36,topMargin=36,bottomMargin=36)
+    def cell(v,style='BodyText'):
+        return Paragraph(escape(str(v if v is not None and v!='' else '-')),styles[style])
+    data=[[cell(x) for x in ('Na.','Jina kamili','Umri','Kozi aliyosomea','Kazi','Ujuzi kwa ufupi')]]
+    for i,u in enumerate(members,1):
+        data.append([cell(v) for v in (i,u['name'],age(u['dob']),u['study_course'],u['occupation'],u['skills'])])
+    table=LongTable(data,colWidths=[35,180,45,165,145,185],repeatRows=1,splitInRow=1)
+    table.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#d5e8d8')),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#f0f5f1')]),('VALIGN',(0,0),(-1,-1),'TOP'),('BOTTOMPADDING',(0,0),(-1,-1),8),('TOPPADDING',(0,0),(-1,-1),8)]))
+    doc.build([Paragraph('BVD | Shehia ya Dodo - Muhtasari wa wanachama',styles['Title']),Paragraph(f'Tarehe: {local_date()} | Jumla: {len(members)}',styles['Normal']),Spacer(1,12),table]);buf.seek(0)
+    response=send_file(buf,download_name='BVD-members-summary.pdf',as_attachment=True,mimetype='application/pdf');response.headers['Cache-Control']='no-store';return response
 @app.route('/admin/meetings',methods=['GET','POST'])
 @auth(True)
 def meetings():
@@ -297,7 +313,7 @@ def meetings():
             except ValueError:abort(400)
             if not title or len(title)>150:abort(400)
             mid=c.execute('INSERT INTO meetings(title,meeting_date) VALUES(%s,%s) RETURNING id',(title,d)).fetchone()['id']
-            c.execute("INSERT INTO meeting_attendance(meeting,member,status) SELECT %s,id,'unmarked' FROM members WHERE role='member' AND active=1 AND approval='approved'",(mid,))
+            c.execute("INSERT INTO meeting_attendance(meeting,member,status) SELECT %s,id,'unmarked' FROM members WHERE active=1 AND approval='approved'",(mid,))
             return redirect(url_for('meeting_roll',mid=mid))
         rows=c.execute('SELECT * FROM meetings ORDER BY meeting_date DESC,id DESC').fetchall()
     return render_template('meetings.html',rows=rows)
@@ -307,7 +323,7 @@ def meeting_roll(mid):
     with db() as c:
         meeting=c.execute('SELECT * FROM meetings WHERE id=%s',(mid,)).fetchone()
         if not meeting:abort(404)
-        rows=c.execute('SELECT meeting_attendance.*,members.name,members.number FROM meeting_attendance JOIN members ON members.id=meeting_attendance.member WHERE meeting=%s ORDER BY members.name',(mid,)).fetchall()
+        rows=c.execute('SELECT meeting_attendance.*,members.name,members.number,members.role FROM meeting_attendance JOIN members ON members.id=meeting_attendance.member WHERE meeting=%s ORDER BY members.name',(mid,)).fetchall()
         if request.method=='POST':
             for row in rows:
                 status=request.form.get('status_'+str(row['member']))
