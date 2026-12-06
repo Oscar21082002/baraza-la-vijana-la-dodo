@@ -180,6 +180,37 @@ def portal():
         u=c.execute('SELECT * FROM members WHERE id=%s',(session['uid'],)).fetchone()
         payments=c.execute('SELECT * FROM payments WHERE member=%s ORDER BY id DESC',(u['id'],)).fetchall()
     return render_template('portal.html',u=u,payments=payments)
+@app.route('/my-profile', methods=['GET','POST'])
+@auth()
+def edit_profile():
+    fields=('name','dob','gender','region','district','ward','email','education','occupation','study_course','street','house_number','nida','zanzibar_id','skills')
+    with db() as c:
+        u=c.execute('SELECT * FROM members WHERE id=%s',(session['uid'],)).fetchone()
+    if request.method=='POST':
+        f=request.form
+        values={k:f.get(k,'').strip() for k in fields}
+        try:
+            if not check_password_hash(u['password'],f.get('current_password','')):raise ValueError('Nenosiri la sasa si sahihi.')
+            if not values['name'] or not values['dob'] or not 0<=age(values['dob'])<=120 or values['dob']>local_date().isoformat():raise ValueError('Hakiki jina na tarehe ya kuzaliwa.')
+            if values['gender'] not in ('Me','Ke','Sipendi kutaja') or values['education'] not in EDUCATION:raise ValueError('Chagua jinsia na elimu.')
+            if any(not values[k] for k in ('region','district','ward','street','occupation')) or any(len(v)>500 for v in values.values()):raise ValueError('Jaza taarifa zinazohitajika.')
+            if values['education'] in HIGHER and not values['study_course']:raise ValueError('Andika kozi uliyosomea.')
+            if values['education'] not in HIGHER:values['study_course']=''
+            if f.get('has_skills')!='yes':values['skills']=''
+            elif not values['skills']:raise ValueError('Andika ujuzi wako.')
+            phone=f.get('phone','').strip()
+            if not re.fullmatch(r'\+255[0-9]{9}',phone):raise ValueError('Simu si sahihi.')
+            if u['role']=='admin' and u['phone']==os.environ.get('ADMIN_PHONE') and phone!=u['phone']:raise ValueError('Simu ya Administrator Mkuu inasimamiwa kupitia mipangilio ya mfumo.')
+            photo=uploaded_photo()
+            with db() as c:
+                c.execute('UPDATE members SET '+','.join(k+'=%s' for k in fields)+',phone=%s WHERE id=%s',(*values.values(),phone,u['id']))
+                if photo is not None or f.get('remove_photo'):c.execute('UPDATE members SET photo=%s WHERE id=%s',(photo,u['id']))
+            flash('Taarifa zako zimehifadhiwa.');return redirect(url_for('edit_profile'))
+        except (ValueError,TypeError,psycopg.IntegrityError,sqlite3.IntegrityError) as e:
+            flash(str(e) if isinstance(e,ValueError) else 'Hakiki taarifa na simu isiyojirudia.')
+            u.update(values);u['phone']=f.get('phone','')
+    return render_template('edit_profile.html',u=u)
+
 @app.route('/payments',methods=['GET','POST'])
 @auth()
 def payments():
